@@ -1,12 +1,19 @@
 import { useEffect, useRef } from "react";
 import type { ProofreadingRule, RuleCategory } from "../../domain/proofreading";
 import { CATEGORY_LABELS } from "../../shared/labels";
+import { RuleOptions } from "./RuleOptions";
+import type { RuleOptionValues } from "./RuleOptions";
 
 interface RuleSettingsProps {
   rules: readonly ProofreadingRule[];
   enabled: Readonly<Record<string, boolean>>;
   onToggleRule: (ruleId: string) => void;
   onToggleCategory: (category: RuleCategory, value: boolean) => void;
+  /** Option overrides per rule ID. When `onOptionChange` is omitted no option editors are shown. */
+  options?: Readonly<Record<string, RuleOptionValues>>;
+  onOptionChange?: (ruleId: string, key: string, value: unknown) => void;
+  /** Changes when the whole configuration is replaced, so that editors with local drafts remount. */
+  version?: number;
 }
 
 function CategoryToggle({
@@ -39,7 +46,7 @@ function CategoryToggle({
   );
 }
 
-export function RuleSettings({ rules, enabled, onToggleRule, onToggleCategory }: RuleSettingsProps) {
+export function RuleSettings({ rules, enabled, onToggleRule, onToggleCategory, options = {}, onOptionChange, version = 0 }: RuleSettingsProps) {
   const categories = [...new Set(rules.map((rule) => rule.category))];
   return (
     <details className="panel rule-settings">
@@ -65,6 +72,7 @@ export function RuleSettings({ rules, enabled, onToggleRule, onToggleCategory }:
                     </span>{" "}
                     {rule.name}
                   </label>
+                  {onOptionChange ? <RuleOptions key={version} rule={rule} values={options[rule.id] ?? {}} onChange={onOptionChange} /> : null}
                 </li>
               ))}
             </ul>

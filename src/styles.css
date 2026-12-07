@@ -465,3 +465,43 @@ button.primary {
   background: var(--error);
   box-shadow: none;
 }
+
+.rule-options {
+  margin-block: 0.25rem 0.5rem;
+  margin-inline-start: 1.5rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+.rule-option {
+  display: block;
+  margin-block: 0.5rem;
+}
+
+.rule-option__text {
+  display: block;
+  inline-size: 100%;
+  margin-block-start: 0.25rem;
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.rule-option input[type="number"] {
+  inline-size: 5rem;
+}
+
+.field-error {
+  display: block;
+  color: var(--error);
+}
+
+.profile-panel__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-block: 0.5rem;
+}

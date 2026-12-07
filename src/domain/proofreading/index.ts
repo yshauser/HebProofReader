@@ -7,5 +7,7 @@ export type {
   RuleCategory,
   RuleContext,
   RuleExecutionError,
+  RuleOptionDescriptor,
+  TerminologyGroup,
   TextEdit,
 } from "./types";

@@ -118,7 +118,7 @@ describe("App", () => {
     render(<App />);
     await enterAndRun();
     await userEvent.click(screen.getByText(/הגדרות חוקים/));
-    await userEvent.click(screen.getByRole("checkbox", { name: /HEB-SPACE-001/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "HEB-SPACE-001 רווחים רצופים" }));
     expect(screen.getByText(/הגדרות החוקים השתנו/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "בדיקה" }));
     expect(cards().map((c) => c.getAttribute("data-rule-id"))).toEqual(["HEB-SPACE-002", "HEB-SPACE-003"]);

@@ -5,10 +5,14 @@ import { countByStatus } from "../../domain/review";
 import type { ReviewedIssue, ReviewStatus } from "../../domain/review";
 import { applyIssueFix, applySafeFixes, runProofreading } from "../../proofreading/engine";
 import type { RuleRegistry } from "../../proofreading/registry/registry";
+import { resolveRuleOptions } from "../../proofreading/options";
 import { defaultRegistry } from "../../proofreading/rules";
 import { loadDocxFile } from "../docx-import/loadDocx";
 import type { LoadedDocx } from "../docx-import/loadDocx";
 import { DEFAULT_FILTERS, filterReviewed } from "../findings-panel/model";
+import { profileFailureMessage, profileWarningMessage } from "../rule-profile/messages";
+import { buildProfile, parseProfile } from "../rule-profile/profile";
+import type { RuleProfile } from "../rule-profile/profile";
 import type { FindingFilters } from "../findings-panel/model";
 
 export interface SessionNotice {
@@ -22,11 +26,22 @@ interface RunSnapshot {
   result: ProofreadingResult;
 }
 
-const enabledKeyOf = (enabled: Readonly<Record<string, boolean>>) =>
-  Object.keys(enabled)
+const stableStringify = (value: unknown): string =>
+  Array.isArray(value)
+    ? `[${value.map(stableStringify).join(",")}]`
+    : typeof value === "object" && value !== null
+      ? `{${Object.keys(value)
+          .sort()
+          .map((key) => `${JSON.stringify(key)}:${stableStringify((value as Record<string, unknown>)[key])}`)
+          .join(",")}}`
+      : JSON.stringify(value);
+
+/** Identifies the rule configuration (enabled rules and their options) a result was computed with. */
+const configKeyOf = (enabled: Readonly<Record<string, boolean>>, ruleOptions: unknown) =>
+  `${Object.keys(enabled)
     .filter((id) => enabled[id])
     .sort()
-    .join(",");
+    .join(",")}|${stableStringify(ruleOptions)}`;
 
 /** Application-layer session state. Contains no proofreading logic: it only calls the engine. */
 export function useProofreadingSession(registry: RuleRegistry = defaultRegistry) {
@@ -38,6 +53,10 @@ export function useProofreadingSession(registry: RuleRegistry = defaultRegistry)
   const [enabled, setEnabled] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(rules.map((rule) => [rule.id, rule.enabledByDefault])),
   );
+  const [ruleOptions, setRuleOptions] = useState<Record<string, Record<string, unknown>>>({});
+  const [profileName, setProfileName] = useState("");
+  /** Changes whenever the configuration is replaced as a whole (import, reset) so editors remount. */
+  const [profileVersion, setProfileVersion] = useState(0);
   const [snapshot, setSnapshot] = useState<RunSnapshot | null>(null);
   const [review, setReview] = useState<Record<string, ReviewStatus>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -47,9 +66,9 @@ export function useProofreadingSession(registry: RuleRegistry = defaultRegistry)
   function runOn(nextText: string): ProofreadingResult {
     const document = docx ? docx.document : createPlainTextDocument(nextText, { id: DEFAULT_DOCUMENT_ID });
     const enabledRuleIds = new Set(rules.filter((rule) => enabled[rule.id]).map((rule) => rule.id));
-    const result = runProofreading({ document, rules, enabledRuleIds });
+    const result = runProofreading({ document, rules, enabledRuleIds, ruleOptions: resolveRuleOptions(rules, ruleOptions) });
     const ids = new Set(result.issues.map((issue) => issue.id));
-    setSnapshot({ text: nextText, enabledKey: enabledKeyOf(enabled), result });
+    setSnapshot({ text: nextText, enabledKey: configKeyOf(enabled, ruleOptions), result });
     setReview((current) => Object.fromEntries(Object.entries(current).filter(([id]) => ids.has(id))));
     setSelectedId((current) => (current && ids.has(current) ? current : null));
     return result;
@@ -63,7 +82,7 @@ export function useProofreadingSession(registry: RuleRegistry = defaultRegistry)
   }
 
   const textIsStale = snapshot !== null && snapshot.text !== text;
-  const rulesChanged = snapshot !== null && snapshot.enabledKey !== enabledKeyOf(enabled);
+  const rulesChanged = snapshot !== null && snapshot.enabledKey !== configKeyOf(enabled, ruleOptions);
   const result = snapshot && !textIsStale ? snapshot.result : null;
 
   const reviewed: ReviewedIssue[] = useMemo(
@@ -86,6 +105,10 @@ export function useProofreadingSession(registry: RuleRegistry = defaultRegistry)
     docx,
     docxLoading,
     enabled,
+    ruleOptions,
+    profileName,
+    setProfileName,
+    profileVersion,
     result,
     reviewed,
     filtered,
@@ -119,6 +142,45 @@ export function useProofreadingSession(registry: RuleRegistry = defaultRegistry)
         ...current,
         ...Object.fromEntries(rules.filter((rule) => rule.category === category).map((rule) => [rule.id, value])),
       }));
+    },
+
+    /** Sets one option of a rule; `undefined` removes the override (the rule default applies again). */
+    setRuleOption(ruleId: string, key: string, value: unknown) {
+      setRuleOptions((current) => {
+        const values = { ...(current[ruleId] ?? {}) };
+        if (value === undefined) delete values[key];
+        else values[key] = value;
+        const next = { ...current };
+        if (Object.keys(values).length > 0) next[ruleId] = values;
+        else delete next[ruleId];
+        return next;
+      });
+    },
+
+    exportProfile(): RuleProfile {
+      return buildProfile({ name: profileName, rules, enabled, ruleOptions });
+    },
+
+    importProfile(text: string): boolean {
+      const parsed = parseProfile(text, rules);
+      if (!parsed.ok) {
+        setNotice({ kind: "error", text: profileFailureMessage(parsed.reason) });
+        return false;
+      }
+      setEnabled(parsed.enabled);
+      setRuleOptions(parsed.ruleOptions);
+      setProfileName(parsed.name);
+      setProfileVersion((version) => version + 1);
+      setNotice({ kind: "success", text: `הפרופיל נטען.${profileWarningMessage(parsed.warnings)}` });
+      return true;
+    },
+
+    resetProfile() {
+      setEnabled(Object.fromEntries(rules.map((rule) => [rule.id, rule.enabledByDefault])));
+      setRuleOptions({});
+      setProfileName("");
+      setProfileVersion((version) => version + 1);
+      setNotice({ kind: "info", text: "הגדרות החוקים אופסו לברירת המחדל." });
     },
 
     select(id: string | null) {

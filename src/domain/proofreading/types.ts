@@ -16,6 +16,29 @@ export interface TextEdit {
   replacement: string;
 }
 
+/** A preferred term and the alternative forms that should be replaced by it (or reported as inconsistent). */
+export interface TerminologyGroup {
+  preferred: string;
+  variants: readonly string[];
+}
+
+interface RuleOptionBase {
+  key: string;
+  /** Hebrew label for the settings UI. */
+  label: string;
+  help?: string;
+}
+
+/**
+ * Describes one user-configurable rule option. Descriptors drive the settings UI, import validation
+ * of rule profiles and the defaults; rules still validate their own options at run time.
+ */
+export type RuleOptionDescriptor =
+  | (RuleOptionBase & { kind: "boolean"; default: boolean })
+  | (RuleOptionBase & { kind: "integer"; default: number; min: number; max: number })
+  | (RuleOptionBase & { kind: "term-groups"; default: readonly TerminologyGroup[] })
+  | (RuleOptionBase & { kind: "word-list"; default: readonly string[] });
+
 export interface RuleContext {
   document: DocumentModel;
   text: string;
@@ -30,6 +53,8 @@ export interface ProofreadingRule {
   readonly category: RuleCategory;
   readonly defaultSeverity: IssueSeverity;
   readonly enabledByDefault: boolean;
+  /** Configurable options, if any. Defaults must equal the rule's own defaults. */
+  readonly options?: readonly RuleOptionDescriptor[];
 
   check(context: RuleContext): readonly ProofreadingIssue[];
 }

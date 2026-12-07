@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ProofreadingIssue, ProofreadingRule, RuleContext } from "../../../domain/proofreading";
+import type { ProofreadingIssue, ProofreadingRule, RuleContext, RuleOptionDescriptor } from "../../../domain/proofreading";
 import { createIssue } from "../../engine/createIssue";
 import { findAll, isLineStart } from "../shared/matches";
 
@@ -14,12 +14,17 @@ const meta = {
   enabledByDefault: true,
 } as const;
 
+const options: readonly RuleOptionDescriptor[] = [
+  { key: "allowLeadingIndentation", kind: "boolean", label: "לאפשר הזחה בתחילת שורה", default: false },
+];
+
 /**
  * HEB-SPACE-001. Range: the whole run of spaces/tabs. Fix: one regular space.
  * Leading indentation is flagged unless `allowLeadingIndentation` is true.
  */
 export const space001: ProofreadingRule = {
   ...meta,
+  options,
   check(context: RuleContext): readonly ProofreadingIssue[] {
     const { allowLeadingIndentation } = optionsSchema.parse(context.options);
     return findAll(context.text, /[ \t]{2,}/gu)

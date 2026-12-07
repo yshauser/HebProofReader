@@ -6,6 +6,8 @@ import { DOCX_MIME_TYPE, exportCommentedDocx } from "../features/export-results/
 import { ExportButtons } from "../features/export-results/ExportButtons";
 import { downloadFile, downloadTextFile } from "../features/export-results/download";
 import { buildFindingsReport, serializeReport } from "../features/export-results/exporters";
+import { ProfilePanel } from "../features/rule-profile/ProfilePanel";
+import { MAX_PROFILE_CHARS, serializeProfile } from "../features/rule-profile/profile";
 import { FindingsPanel } from "../features/findings-panel/FindingsPanel";
 import { useProofreadingSession } from "../features/proofreading-run/useProofreadingSession";
 import { RuleSettings } from "../features/rule-settings/RuleSettings";
@@ -19,6 +21,18 @@ export function App({ registry }: { registry?: RuleRegistry } = {}) {
     if (!result) return;
     const review = Object.fromEntries(session.reviewed.map(({ issue, status }) => [issue.id, status]));
     downloadTextFile("findings-report.json", serializeReport(buildFindingsReport({ text, result, review, sourceType: docx ? "docx" : "plain-text" })), "application/json");
+  }
+
+  function exportProfile() {
+    downloadTextFile("rule-profile.json", serializeProfile(session.exportProfile()), "application/json");
+  }
+
+  async function importProfile(file: File) {
+    if (file.size > MAX_PROFILE_CHARS * 4) {
+      session.notify({ kind: "error", text: "קובץ הפרופיל גדול מדי." });
+      return;
+    }
+    session.importProfile(await file.text());
   }
 
   async function exportDocx() {
@@ -78,6 +92,16 @@ export function App({ registry }: { registry?: RuleRegistry } = {}) {
             enabled={session.enabled}
             onToggleRule={session.toggleRule}
             onToggleCategory={session.setCategoryEnabled}
+            options={session.ruleOptions}
+            onOptionChange={session.setRuleOption}
+            version={session.profileVersion}
+          />
+          <ProfilePanel
+            name={session.profileName}
+            onNameChange={session.setProfileName}
+            onExport={exportProfile}
+            onImport={(file) => void importProfile(file)}
+            onReset={session.resetProfile}
           />
         </div>
         <FindingsPanel

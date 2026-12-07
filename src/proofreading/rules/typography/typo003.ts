@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ProofreadingIssue, ProofreadingRule, RuleContext } from "../../../domain/proofreading";
+import type { ProofreadingIssue, ProofreadingRule, RuleContext, RuleOptionDescriptor } from "../../../domain/proofreading";
 import { createIssue } from "../../engine/createIssue";
 
 const optionsSchema = z.object({ autoFixSpaces: z.boolean().default(false) });
@@ -12,6 +12,10 @@ const meta = {
   defaultSeverity: "info",
   enabledByDefault: true,
 } as const;
+
+const options: readonly RuleOptionDescriptor[] = [
+  { key: "autoFixSpaces", kind: "boolean", label: "תיקון אוטומטי גם לרווחים מיוחדים (NBSP ועוד)", default: false },
+];
 
 interface SpecialCharacter {
   name: string;
@@ -50,6 +54,7 @@ const SPECIAL_CHARACTERS = new Map<string, SpecialCharacter>([
  */
 export const typo003: ProofreadingRule = {
   ...meta,
+  options,
   check(context: RuleContext): readonly ProofreadingIssue[] {
     const { autoFixSpaces } = optionsSchema.parse(context.options);
     const issues: ProofreadingIssue[] = [];
